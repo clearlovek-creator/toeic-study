@@ -1,0 +1,13 @@
+# Local extraction, screenshots, duplicate test packs and temporary utilities
+/work600/
+/workWords/
+/资料库/TOEIC/
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
