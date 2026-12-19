@@ -211,6 +211,28 @@ header nav button:last-child{grid-column:auto}
 .tile[data-lane="en"]{font-size:18px}.tile{font-size:16px}
 .freqTools select{flex:1}.freqTools button{font-size:14px;padding:7px}
 }
+</style><style>
+.ipa,.pronNote{font:400 16px/1.35 "Segoe UI","Arial","Microsoft YaHei",sans-serif;letter-spacing:.015em;color:#46655c;overflow-wrap:anywhere;text-wrap:pretty}
+.pronNote{font-size:13px;margin:2px 0 4px;color:var(--quiet)}
+.pronRow,.sayPair,.freqLine .sayPair{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.pronRow{margin:4px 0 7px;gap:5px 12px}
+button.soundBtn,.freqLine button.soundBtn,.word button.soundBtn{font:600 13px/1.15 "Segoe UI","Microsoft YaHei",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;min-height:31px;padding:5px 8px;color:#066550;border:1px solid #bad7ca;background:#f1f8f4;border-radius:7px;white-space:nowrap}
+button.soundBtn.miniSound{padding:5px}
+button.soundBtn:hover,button.soundBtn.speaking,.word button.soundBtn.speaking,.freqLine button.soundBtn.speaking{background:#09634f;color:white;border-color:#09634f}
+.tileWrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.tileWrap .soundBtn{align-self:stretch;background:#fcfcf6;border-color:#b7c9bd;min-width:37px}
+.tileWrap .tile{flex-wrap:wrap;gap:2px 0;align-content:center;padding:7px 8px}
+.tile .ipa{display:block;font-size:15px;width:100%;font-weight:400;color:#4c675e}
+.tile.chosen .ipa{color:#dcf3e9}.tile:disabled::before{margin-right:4px}
+#soundNotice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#123c35;color:#fff;box-shadow:0 4px 24px #1b473633;border-radius:10px;padding:12px 18px;z-index:1100;width:max-content;max-width:94vw;font-size:15px}
+.winwords .pronRow,.winwords .sayPair{display:flex;margin:0;gap:5px;align-items:center;border:0;padding:0;justify-content:flex-start}
+.winwords .ipa{font-size:15px}
+.winwords .pronNote{display:none}
+.quizword+.pronRow{margin:-8px 0 16px}
+.freqPage .freqLine .pronRow{margin-bottom:5px}
+@media(max-width:650px){.ipa{font-size:15px}.tileWrap{gap:2px}.tileWrap button.soundBtn.miniSound{min-width:30px;padding:2px}.tile .ipa{font-size:13px}.tileWrap .tile{padding:6px 3px;font-size:17px}.word .pronRow{gap:5px;margin-top:2px}.word .sayPair{gap:4px}.word .ipa{font-size:14px}.word .pronNote{font-size:12px}.pronRow .soundBtn,.word .soundBtn{min-height:33px}.word .pronRow .soundBtn{padding:4px}.word>div{min-width:0}.freqLine .pronRow{min-width:100%}.freqPage .freqLine>div:first-child{flex-basis:100%}.freqPage .freqLine>div:last-child{margin-bottom:3px}.freqLine .pronRow{gap:5px 9px}.winwords>div{flex-wrap:wrap;gap:6px}.gamewrap .lane{grid-template-rows:auto repeat(5,minmax(66px,auto))}}
+.winwords>div>span:first-child{min-width:0;overflow-wrap:anywhere}.winwords .pronRow{margin-top:4px}.freqLine>div:first-child{min-width:180px} .tileWrap .soundBtn.speaking{background:var(--jade);color:white}
+@media(max-width:480px){.tileWrap .tile .longSpelling{font-size:clamp(12px,3.65vw,16px);hyphens:auto}.tileWrap .tile:has(.longSpelling) .ipa{font-size:12px}.tileWrap .tile:disabled::before{display:none}.gamewrap .playgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 </style></head><body>
 <header><div class="brand"><b>TOEIC</b> 单词投递站</div><nav><button data-tab="game">闯关</button><button data-tab="plan">词表</button><button data-tab="freq">词频榜</button><button data-tab="reading">阅读</button><button data-tab="real">离线刷题</button><button data-tab="mock">模拟考试</button><button data-tab="review">复习本</button><button data-tab="lib">资料库</button></nav></header>
 <main id="main"></main><noscript>请在浏览器中启用 JavaScript，再打开这份学习页。</noscript>
@@ -218,6 +240,7 @@ header nav button:last-child{grid-column:auto}
 <script src="本地题源/阅读资料.js"></script>
 <script src="本地题源/新题型阅读.js"></script>
 <script src="本地题源/阅读词频.js"></script>
+<script src="本地题源/美式音标.js"></script>
 <script>
 const $=s=>document.querySelector(s), KEY='toeic.vocab.starter.1'
 let state={day:0,part:0,hard:{},known:{},results:{},read:0,stars:{},round:null,level:0},tab='game'
@@ -272,6 +295,77 @@ for(let i=260;i<library.length/5;i+=40)levels.push('阅读词频 · '+(1+(i-260)
 const examples=['buy a ticket · 买票','sell a car · 卖车','pay for lunch · 付午餐钱','send an email · 发邮件','receive a package · 收到包裹','give me a minute · 给我一分钟','take an hour · 花一小时','get a job · 找到工作','need help · 需要帮助','want a refund · 想要退款']
 const pad=n=>String(n).padStart(2,'0')
 let concealed=false,filter='hard',query='',quiz=[],index=0,score=0,errors=[],mode=0,wrong=[]
+const phonetics=window.toeicIPA||[]
+const ipaOf=w=>phonetics[w.id]?.[0]===w.word.toLowerCase()?phonetics[w.id]:[]
+const soundIcon='<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>'
+function voiceButton(w,slow=false,mini=false){
+ const label=slow?'慢速':'美音'
+ return `<button type="button" class="soundBtn${mini?' miniSound':''}" data-say="${w.id}" data-speed="${slow?0.74:1}" aria-label="${label}朗读 ${w.word}" title="${label}朗读 ${w.word}">${slow?'慢速':soundIcon+(mini?'':'美音')}</button>`
+}
+function pronunciation(w,small=false){
+ let [,ipa,note]=ipaOf(w)
+ if(!ipa)return ''
+ return `<div class="pronRow"><span class="ipa" lang="en-US">/${ipa}/</span><div class="sayPair">${voiceButton(w,false,small)}${voiceButton(w,true)}</div></div>${note?'<div class="pronNote">'+note+'</div>':''}`
+}
+const clipStore=window.toeicSound=Object.create(null), clipJobs=new Map()
+function getClips(part){
+ if(clipStore[part])return Promise.resolve(clipStore[part])
+ if(clipJobs.has(part))return clipJobs.get(part)
+ let promise=new Promise((resolve,reject)=>{
+  let script=document.createElement('script')
+  script.src='本地题源/发音/'+part+'.js'
+  function done(){script.remove();clipJobs.delete(part);clipStore[part]?resolve(clipStore[part]):reject(new Error('音频包未载入'))}
+  script.onload=script.onerror=done;document.head.append(script)
+ })
+ clipJobs.set(part,promise);return promise
+}
+const player=new Audio()
+let currentSound=null,soundRun=0,speechTask=null
+function stopSound(){
+ soundRun++;player.onended=player.onerror=null;player.pause()
+ if(speechTask){window.speechSynthesis?.cancel();speechTask=null}
+ if(currentSound){currentSound.classList.remove('speaking');currentSound.removeAttribute('aria-busy')}
+ currentSound=null
+}
+function soundMessage(t){
+ let bar=document.getElementById('soundNotice')
+ if(!bar){bar=document.createElement('div');bar.id='soundNotice';bar.setAttribute('role','status');document.body.append(bar)}
+ bar.textContent=t;bar.hidden=false;clearTimeout(bar.timer);bar.timer=setTimeout(()=>{bar.hidden=true},4000)
+}
+async function pronounce(btn){
+ stopSound()
+ const n=soundRun,id=Number(btn.dataset.say),w=library[id],speed=Number(btn.dataset.speed)
+ if(!ipaOf(w)[1])return
+ currentSound=btn;btn.classList.add('speaking');btn.setAttribute('aria-busy','true')
+ const done=()=>{if(n===soundRun)stopSound()}
+ const fail=()=>{if(n===soundRun){done();soundMessage('请完整解压离线包，保留「本地题源 / 发音」目录，并允许网页播放声音。')}}
+ const fallback=()=>{
+  if(n!==soundRun||speechTask)return
+  try{
+   let speech=window.speechSynthesis,v=speech.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang))
+   if(!v.length)return fail()
+   let u=new SpeechSynthesisUtterance(w.word);speechTask=u
+   u.lang='en-US';u.voice=v.find(x=>x.lang==='en-US')||v[0];u.rate=speed;u.onend=done;u.onerror=fail
+   speech.speak(u)
+  }catch{fail()}
+ }
+ try{
+  let clips=await getClips(Math.floor(id/100))
+  if(n!==soundRun)return
+  if(!clips[id%100])return fallback()
+  player.src='data:audio/mpeg;base64,'+clips[id%100]
+  player.playbackRate=speed;player.preservesPitch=true;player.onended=done;player.onerror=fallback
+  await player.play()
+ }catch{fallback()}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.hasAttribute('data-say')){e.preventDefault();e.stopPropagation();pronounce(b);return}
+ if(currentSound)stopSound()
+},true)
+window.addEventListener('pagehide',stopSound)
+
 function wordPlace(w){
  if(w.id>=1300){
   let e=wl.examples[w.freq.ex[0]]
@@ -290,7 +384,7 @@ const count=()=>Object.values(state.known).filter(Boolean).length
 const options=(arr,v)=>arr.map(([n,t])=>'<option value="'+n+'" '+(+v===+n?'selected':'')+'>'+t+'</option>').join('')
 function row(w){
 let pinned=!!state.hard[w.id]
-return '<div class="word"><div><strong lang="en">'+w.word+'</strong><small>'+wordPlace(w)+(state.known[w.id]?' · 已答对':'')+'</small></div><button class="meaning '+(concealed?'hidden':'')+'" data-def="'+w.id+'">'+(concealed?'显示中文':w.def)+'</button><button data-hard="'+w.id+'" aria-pressed="'+pinned+'" class="'+(pinned?'flag':'')+'">'+(pinned?'已收藏':'收藏')+'</button></div>'+((tab==='review'||tab==='plan')?freqSmall(w):'')
+return '<div class="word"><div><strong lang="en">'+w.word+'</strong>'+pronunciation(w,true)+'<small>'+wordPlace(w)+(state.known[w.id]?' · 已答对':'')+'</small></div><button class="meaning '+(concealed?'hidden':'')+'" data-def="'+w.id+'">'+(concealed?'显示中文':w.def)+'</button><button data-hard="'+w.id+'" aria-pressed="'+pinned+'" class="'+(pinned?'flag':'')+'">'+(pinned?'已收藏':'收藏')+'</button></div>'+((tab==='review'||tab==='plan')?freqSmall(w):'')
 }
 function render(scroll=true){
 document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===(tab==='quiz'?'reading':tab));b.setAttribute('aria-pressed',b.dataset.tab===(tab==='quiz'?'reading':tab))})
@@ -317,7 +411,7 @@ $('#main').innerHTML=`<div class="layout"><aside>
 <button class="block" data-tab="review">复习收藏的词</button></div></aside>
 <section><div class="intro"><div class="tag">第 ${pad(g+1)} 组　/　${levels[stage]}　·　${state.part?'后':'前'} 5 词</div>
 <div class="line"><h1>${d.title}</h1><button class="tiny" id="hide">${concealed?'显示全部中文':'遮住中文'}</button></div>
-<p class="small">先读英文，想一想意思。点击释义可单独翻看，下方标注对应题组或讲解时间。</p></div>
+<p class="small">先听一遍，再跟读。ˈ 表示重读，ˌ 表示次重读。点「慢速」可以放慢发音，点释义可单独翻看。</p></div>
 <div id="deck">${current().map(row).join('')}</div>
 <div class="navbtns"><button class="solid" data-test="0">英译中自测</button><button data-test="1">中译英自测</button><button id="playList">玩这一关</button><button id="prev" ${n===0?'disabled':''}>上一批</button><button id="next" ${n===total-1?'disabled':''}>${state.part?'下一组 →':'后 5 个 →'}</button></div>
 <div class="paper">${g>=130?'<div class="tag">原题用法 · '+safeWord(current()[0].word)+'</div>'+showExample(current()[0]):'<div class="tag">放进句子里</div><p class="en" lang="en" style="margin:8px 0">'+d.en+'</p><p>'+d.cn+'</p>'}
@@ -342,12 +436,13 @@ const synonyms=[['shop','store'],['each','every'],['staff','worker'],['additiona
 let pool=shuffle(groups[w.g].words.filter(x=>x.id!==w.id&&x.def!==w.def&&meaning(x)!==meaning(w)&&!synonyms.some(a=>a.includes(x.word)&&a.includes(w.word))))
 let choices=shuffle([...pool.slice(0,3),w])
 $('#main').innerHTML=`<section class="content"><div class="line"><div class="tag">${mode?'中译英':'英译中'}　·　${index+1} / ${quiz.length}</div><button data-tab="${tab}">返回词表</button></div>
-<h1 class="quizword">${mode?meaning(w):w.word}</h1><div class="answer">${choices.map((x,i)=>'<button class="quizopt" data-choice="'+x.id+'">'+('ABCD'[i])+'　'+value(x)+'</button>').join('')}</div><div id="response" aria-live="polite"></div></section>`
+<h1 class="quizword">${mode?meaning(w):w.word}</h1>${mode?'':pronunciation(w)}<div class="answer">${choices.map((x,i)=>'<button class="quizopt" data-choice="'+x.id+'">'+('ABCD'[i])+'　'+value(x)+'</button>').join('')}</div><div id="response" aria-live="polite"></div></section>`
 document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
 let ok=+b.dataset.choice===w.id
 if(ok){score++;state.known[w.id]=1}else{errors.push(w);state.hard[w.id]=1;delete state.known[w.id];b.classList.add('bad')}
 save();document.querySelectorAll('[data-choice]').forEach(t=>{t.disabled=true;if(+t.dataset.choice===w.id)t.classList.add('good')})
 $('#response').innerHTML='<p class="'+(ok?'good':'bad')+'">'+(ok?'正确！':'再记一次　')+w.word+'　'+meaning(w)+'</p><button class="solid" id="forward">'+(index+1===quiz.length?'看结果':'下一题 →')+'</button>'
+if(mode)$('#response').insertAdjacentHTML('afterbegin',pronunciation(w))
 if(w.freq)$('#response').insertAdjacentHTML('beforeend',showExample(w))
 $('#forward').focus();$('#forward').onclick=()=>{index++;ask()}
 })
@@ -450,11 +545,12 @@ if(word.word==='extra')meaning='额外收费项目（名词）'
 if(word.word==='additional')meaning='附加的（形容词）'
 if(i===111)meaning='逐个、各自'
 if(i===112)meaning='每一（整体）'
-return '<button class="tile" data-lane="'+name+'" data-id="'+i+'" aria-pressed="false" '+(r.done.includes(i)?'disabled':'')+'>'+(name==='en'?word.word:meaning)+'</button>'
+const tile='<button class="tile" data-lane="'+name+'" data-id="'+i+'" aria-pressed="false" '+(r.done.includes(i)?'disabled':'')+'>'+(name==='en'?'<span lang="en" class="'+(word.word.split(/[ -]/).some(x=>x.length>12)?'longSpelling':'')+'">'+word.word+'</span>'+(ipaOf(word)[1]?'<span class="ipa" lang="en-US">/'+ipaOf(word)[1]+'/</span>':''):meaning)+'</button>'
+return name==='en'?'<div class="tileWrap">'+tile+voiceButton(word,false,true)+'</div>':tile
 }).join('')+'</div>'
 $('#main').innerHTML=`<div class="gamewrap"><aside class="side">${art}<div class="line"><h2>我的进度</h2><span class="streak">★ ${stars} / ${total*3}</span></div>
 <div class="pad"><span class="score">${passed}</span> <small>/ ${total} 关已完成</small><div class="band">${Array.from({length:20},(_,i)=>'<span class="'+(passed>=(i+1)*total/20?'full':'')+'"></span>').join('')}</div></div>
-<h3>每关投递 5 封信</h3><p class="small">选左边的英文和右边的中文，配对成功就送出一封信。每关 5 个词，不限时。先点哪边都可以。</p>
+<h3>每关投递 5 封信</h3><p class="small">选左边的英文和右边的中文，配对成功就送出一封信。每关 5 个词，不限时。点英文旁的小喇叭可以听美音，不影响配对。</p>
 <details class="pad"><summary>怎样获得三颗星？</summary><p class="small">全部配对就能过关。没有失误或提示得 3 星，失误或提示一次得 2 星，其余得 1 星。重复挑战保留最高星数。配错或用提示的词会进入复习本。</p></details>
 <button class="block" data-tab="review">打开复习本</button><div class="shortcuts3"><button data-tab="freq" class="solid">阅读词频榜</button><button data-go="260">新词闯关</button><button data-go="200">新题型 300 词</button><button data-go="144">讲解选词</button><button data-go="148">刷题选词</button><button data-tab="real">离线刷题 →</button></div></aside>
 <section><div class="line"><div><div class="tag">${n>=260?'题库词频':n>=200?'新题型选词':n>=148?'阅读模拟题选词':n>=144?'讲解选词':n>=132?'ETS 样题拓展':n>=120?'真题书选词':levels[stageFrom(n)]}　/　第 ${n+1} 关</div><h1>${g.title}</h1></div>
@@ -480,7 +576,7 @@ function winner(r,g){
 let points=Math.max(1,3-r.miss-r.help.length)
 return `<div id="board" class="scorecard"><div class="stars" aria-label="${points} 颗星">${'★'.repeat(points)+'☆'.repeat(3-points)}</div>
 <h1>5 封信都送到了！</h1><p class="small">${r.miss||r.help.length?'需要巩固的词已收藏，下次再试试。':'全部独立配对成功。读一遍例句再继续。'}</p>
-<div class="winwords">${r.en.map(i=>'<div><b>'+library[i].word+'</b><span>'+library[i].def+'</span></div>').join('')}</div>
+<div class="winwords">${r.en.map(i=>'<div><span><b>'+library[i].word+'</b>'+pronunciation(library[i],true)+'</span><span>'+library[i].def+'</span></div>').join('')}</div>
 <div class="en">${g.en}</div><p>${g.cn}</p>
 <div class="navbtns" style="justify-content:center"><button id="replay">再玩一次</button><button data-tab="plan">本关自测</button>${r.n+1<total?'<button class="solid" data-go="'+(r.n+1)+'">下一关 →</button>':'<button class="solid" data-tab="review">打开复习本</button>'}</div></div>`
 }
@@ -865,7 +961,7 @@ function freqCard(w){
  const f=w.freq,pinned=!!state.hard[w.id],v=f.forms.filter(x=>x!==w.word.toLowerCase())
 
  return `<div class="freqWord" data-entry="${w.id}"><div class="freqNo"># ${String(f.rank).padStart(3,'0')}　${['基础词','单词','短语'][f.kind]}<b>${f.hits} <em>次</em></b><small>涉及 ${f.coverage} 个题组</small></div>
- <div><div class="freqLine"><div><h2 lang="en">${safeWord(w.word)}</h2>${fw.hide?'<button class="mask" data-reveal="'+w.id+'">显示释义</button>':'<div class="freqGloss">'+safeWord(f.gloss)+'</div>'}</div>
+ <div><div class="freqLine"><div><h2 lang="en">${safeWord(w.word)}</h2>${pronunciation(w)}${fw.hide?'<button class="mask" data-reveal="'+w.id+'">显示释义</button>':'<div class="freqGloss">'+safeWord(f.gloss)+'</div>'}</div>
  <div><button data-hard="${w.id}" class="${pinned?'flag':''}" aria-pressed="${pinned}">${pinned?'已收藏':'收藏'}</button><button data-go="${Math.floor(w.id/5)}">练第 ${1+Math.floor(w.id/5)} 关</button></div></div>
  ${v.length?'<div class="freqForm">题中写法　'+v.map(safeWord).join(' · ')+'</div>':''}
  ${showExample(w)}${f.ex.length>1?'<details><summary>再看 '+(f.ex.length-1)+' 处用法</summary>'+f.ex.slice(1).map((_,i)=>showExample(w,i+1)).join('')+'</details>':''}
@@ -903,9 +999,10 @@ function frequency(){
  scope=`<div class="line freqNav"><b>${bookName(b)} · ${first}–${g?.last||first} 题中的词</b><button data-clearwords="1">查看全部题组</button></div>`
  }
  const phrases=rankedWords.filter(w=>w.freq.kind===2).length
- $('#main').innerHTML=`<section class="freqPage"><div class="freqTop"><div><div class="tag">13 套阅读 · PART 5 / 6 / 7</div><h1>阅读词频榜</h1><p class="small">按本地题库出现次数排序，点击「回到原题」查看上下文。</p></div>
+ $('#main').innerHTML=`<section class="freqPage"><div class="freqTop"><div><div class="tag">13 套阅读 · PART 5 / 6 / 7</div><h1>阅读词频榜</h1><p class="small">点「美音」或「慢速」听读，点「回到原题」查看上下文。</p></div>
  <div class="freqStat"><div><b>${(rankedWords.length-phrases).toLocaleString()}</b><small>单词</small></div><div><b>${phrases.toLocaleString()}</b><small>短语与搭配</small></div><div><b>${wl.append.length.toLocaleString()}</b><small>去重新增</small></div></div></div>
- <div class="freqIntro"><details class="freqPanel"><summary>词频怎么算？</summary>
+ <div class="freqIntro"><details class="freqPanel"><summary>词频、音标和发音说明</summary>
+ <p>美式英语宽式音标依据 CMUdict 整理，ˈ 标主重音，ˌ 标次重音。短语按常见读法标注，实际语流可能有连读和弱读。多音词标出部分常用变体。音频由本机英语语音合成，读法与音标偶有差异。所有词条支持离线播放。</p>
  <p>统计本地 1,300 道阅读题的题干、选项和阅读材料，包含 325 个题组。共用文章计一次，填空按答案补全，正确选项不重复统计。题目说明、网址、姓名和文字识别碎片尽量剔除。短语与其中单词分别计数。</p>
  <p>常见词形合并，保留一部分有独立含义的派生词。词条的次数是拼写和词形的出现次数，题组数表示分布范围。榜单编号固定，搜索时优先显示完全匹配项。选择题中的干扰项也计入，原题选项与例句分开标注。</p>
  <p>来源为本地《阅读全真模拟 1000 题》《托业新题型试题集》。词形与部分中文释义参考 ECDICT，已针对托业场景做整理。扫描页识别和一词多义可能有误，点「回到原题」核对。旧词库中本次未检出的词仍保留在复习本。</p>
@@ -924,7 +1021,7 @@ function frequency(){
 function exportFrequency(){
  const val=s=>'"'+String(s).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  const columns=['来源','用法类型','原题上下文','选项原文']
- const rows=[['词频排名','单词或短语','中文释义','出现次数','涉及题组数','题中词形','类别',...[1,2,3].flatMap(n=>columns.map(c=>c+n))]]
+ const rows=[['词频排名','单词或短语','中文释义','出现次数','涉及题组数','题中词形','类别',...[1,2,3].flatMap(n=>columns.map(c=>c+n)),'美式音标（IPA）','补充读法']]
  for(let w of sortedWords()){
   let f=w.freq,line=[f.rank,w.word,f.gloss,f.hits,f.coverage,f.forms.join(' / '),['基础词','单词','短语与搭配'][f.kind]]
   for(let i=0;i<3;i++){
@@ -933,6 +1030,7 @@ function exportFrequency(){
    let ref=bookName(b)+' · Part '+part+' · '+(['body','fill','figure'].includes(kind)?start+'–'+last:n)
    line.push(ref,({body:'原文',fill:'按答案补全',complete:'按答案补全',ask:'原题题干',opt:'选项 '+l+(correct?'（正确项）':'（干扰项）'),figure:'原题图表'})[kind],kind==='opt'?stem:t,kind==='opt'?t:'')
   }
+  line.push(ipaOf(w)[1]?'/'+ipaOf(w)[1]+'/':'',ipaOf(w)[2]||'')
   rows.push(line)
  }
  let link=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(a=>a.map(val).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
