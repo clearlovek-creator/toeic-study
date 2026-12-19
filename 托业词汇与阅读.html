@@ -233,6 +233,23 @@ button.soundBtn:hover,button.soundBtn.speaking,.word button.soundBtn.speaking,.f
 @media(max-width:650px){.ipa{font-size:15px}.tileWrap{gap:2px}.tileWrap button.soundBtn.miniSound{min-width:30px;padding:2px}.tile .ipa{font-size:13px}.tileWrap .tile{padding:6px 3px;font-size:17px}.word .pronRow{gap:5px;margin-top:2px}.word .sayPair{gap:4px}.word .ipa{font-size:14px}.word .pronNote{font-size:12px}.pronRow .soundBtn,.word .soundBtn{min-height:33px}.word .pronRow .soundBtn{padding:4px}.word>div{min-width:0}.freqLine .pronRow{min-width:100%}.freqPage .freqLine>div:first-child{flex-basis:100%}.freqPage .freqLine>div:last-child{margin-bottom:3px}.freqLine .pronRow{gap:5px 9px}.winwords>div{flex-wrap:wrap;gap:6px}.gamewrap .lane{grid-template-rows:auto repeat(5,minmax(66px,auto))}}
 .winwords>div>span:first-child{min-width:0;overflow-wrap:anywhere}.winwords .pronRow{margin-top:4px}.freqLine>div:first-child{min-width:180px} .tileWrap .soundBtn.speaking{background:var(--jade);color:white}
 @media(max-width:480px){.tileWrap .tile .longSpelling{font-size:clamp(12px,3.65vw,16px);hyphens:auto}.tileWrap .tile:has(.longSpelling) .ipa{font-size:12px}.tileWrap .tile:disabled::before{display:none}.gamewrap .playgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+</style><style>
+.lineRead{margin:7px 0 10px;color:var(--jade);font:14px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;text-align:left;white-space:normal}
+.lineRead [hidden]{display:none!important}
+.readControls,.readNav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lineRead .readControls button,.lineRead .readControls select{min-height:33px;width:auto;margin:0;padding:5px 9px;border-radius:7px;background:#fffefa;border:1px solid #c1d8cb;color:var(--jade);font:600 13px/1.35 "Segoe UI","Microsoft YaHei",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.lineRead .readControls select{max-width:114px;padding:4px 2px;cursor:pointer}
+.lineRead .readControls button[data-voice=play]{background:#e4f2ea}
+.lineRead .readControls button:hover,.lineRead .readControls button[aria-pressed=true],.lineRead.inUse .readControls button[data-voice=play]{background:var(--jade);color:white}
+.lineRead .readControls button:disabled{opacity:.42}
+.lineRead .readNav button{font:20px/1 Arial;min-width:32px;padding:1px 6px}
+.lineRead.readWide{padding:10px 0 11px;border-bottom:1px solid var(--rule);margin:2px 0 12px}
+.lineRead .speakingLine{margin-top:9px;padding:8px 12px;background:#fff3cb;border-left:3px solid #ca942b;border-radius:0 4px 4px 0;color:#243b36;font:17px/1.5 Georgia,serif;overflow-wrap:anywhere;max-height:155px;overflow:auto}
+[data-play-line]{border-radius:3px;cursor:pointer}[data-play-line]:hover{background:#d8eee0}[data-play-line].readHere{color:#243b36;background:#ffe69c;box-shadow:0 0 0 1px #ecce72}
+.rx-doc .readWide{position:sticky;top:-20px;z-index:2;background:var(--leaf)}
+.lineRead .readNav{gap:3px}
+@media(max-width:950px){.rx-doc .readWide{position:static}.lineRead .readControls{gap:5px}.lineRead .readControls button,.lineRead .readControls select{min-height:35px;padding:5px 7px}.lineRead .readNav button{min-width:31px;font-size:20px;padding:3px}.lineRead .speakingLine{font-size:16px;max-height:124px}}
+@media(max-height:550px){.rx-doc .readWide{position:static}}
 </style></head><body>
 <header><div class="brand"><b>TOEIC</b> 单词投递站</div><nav><button data-tab="game">闯关</button><button data-tab="plan">词表</button><button data-tab="freq">词频榜</button><button data-tab="reading">阅读</button><button data-tab="real">离线刷题</button><button data-tab="mock">模拟考试</button><button data-tab="review">复习本</button><button data-tab="lib">资料库</button></nav></header>
 <main id="main"></main><noscript>请在浏览器中启用 JavaScript，再打开这份学习页。</noscript>
@@ -241,6 +258,7 @@ button.soundBtn:hover,button.soundBtn.speaking,.word button.soundBtn.speaking,.f
 <script src="本地题源/新题型阅读.js"></script>
 <script src="本地题源/阅读词频.js"></script>
 <script src="本地题源/美式音标.js"></script>
+<script src="本地题源/句子索引.js"></script>
 <script>
 const $=s=>document.querySelector(s), KEY='toeic.vocab.starter.1'
 let state={day:0,part:0,hard:{},known:{},results:{},read:0,stars:{},round:null,level:0},tab='game'
@@ -366,6 +384,166 @@ document.addEventListener('click',e=>{
 },true)
 window.addEventListener('pagehide',stopSound)
 
+const narration=(()=>{
+ const data=window.readAloudData||{clips:[],tracks:{},layout:[]}
+ const chunks=window.lineAudio=Object.create(null),loading=new Map(),recent=[]
+ let active=null, ticket=0
+ const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ function chunk(i){
+  if(chunks[i])return Promise.resolve(chunks[i])
+  if(loading.has(i))return loading.get(i)
+  const job=new Promise((resolve,reject)=>{
+   const tag=document.createElement('script')
+   tag.src='本地题源/长句/'+i+'.js'
+   tag.onload=tag.onerror=()=>{
+    tag.remove();loading.delete(i)
+    if(!chunks[i]){reject(Error('Missing local narration'));return}
+    recent.push(i);if(recent.length>12)delete chunks[recent.shift()]
+    resolve(chunks[i])
+   }
+   document.head.append(tag)
+  })
+  loading.set(i,job);return job
+ }
+ function bar(key,name='朗读全文',wide=false){
+  const list=data.tracks[key]
+  if(!list?.length)return ''
+  const count=list.length
+  return `<div class="lineRead${wide?' readWide':''}" data-track="${key}" lang="zh-CN">
+  <div class="readControls">
+    <button type="button" data-voice="play">${soundIcon}<span>${name}</span></button>
+    <button type="button" data-voice="speed" aria-pressed="false" title="以 0.75 倍速朗读">慢速</button>
+    ${count>1?`<div class="readNav" ${wide?'':'hidden'}><button type="button" title="上一句" aria-label="上一句" data-voice="prev" disabled>‹</button>
+    <select aria-label="选一句开始朗读" data-cue-select>${list.map((v,i)=>'<option value="'+i+'">'+(i+1)+' / '+count+'</option>').join('')}</select>
+    <button type="button" data-voice="next" title="下一句" aria-label="下一句">›</button></div>`:''}
+    <button type="button" data-voice="loop" aria-pressed="false" ${wide?'':'hidden'}>单句循环</button>
+    <button type="button" data-voice="stop" hidden>停止</button>
+  </div><div class="speakingLine" lang="en" hidden></div></div>`
+ }
+ function marked(key,first=0,amount){
+  let ids=data.tracks[key]||[]
+  return ids.slice(first,amount==null?ids.length:first+amount).map((id,i)=>`<span data-play-line="${first+i}" title="点击从这句开始朗读">${escape(data.clips[id])}</span>`).join(' ')
+ }
+ function reading(key,paragraphs){
+  const lengths=data.layout[Number(key.slice(1))]
+  let j=0
+  return paragraphs.map((p,i)=>{
+    let heading=p.startsWith('@'),tag=heading?'h3':'p',s=heading?p.slice(1):p
+    let html=lengths?.[i]?marked(key,j,lengths[i]):''
+    j+=lengths?.[i]||0
+    return '<'+tag+'>'+(html||escape(s))+'</'+tag+'>'
+  }).join('')
+ }
+ function kill(){
+  ++ticket
+  if(!active)return
+  const {audio}=active
+  if(audio){audio.onended=audio.onerror=null;audio.pause()}
+  if(active.speech){speechSynthesis.cancel();active.speech=null}
+ }
+ function refresh(s){
+  const {panel,ids,pos}=s
+  let sel=k=>panel.querySelector('[data-voice="'+k+'"]')
+  const playing=active===s
+  sel('play').querySelector('span').textContent=playing?(s.paused?'继续':'暂停'):s.label
+  sel('speed').setAttribute('aria-pressed',String(s.slow))
+  sel('speed').textContent=s.slow?'0.75× 慢速':'慢速'
+  sel('loop').setAttribute('aria-pressed',String(s.loop))
+  sel('stop').hidden=!playing
+  const wide=panel.classList.contains('readWide')
+  sel('loop').hidden=!wide&&!playing&&!s.loop
+  if(sel('prev')){
+   panel.querySelector('.readNav').hidden=!wide&&!playing
+   panel.querySelector('select').value=String(pos)
+   sel('prev').disabled=pos===0;sel('next').disabled=pos===ids.length-1
+  }
+  const subtitle=panel.querySelector('.speakingLine')
+  subtitle.hidden=!playing||(!wide&&ids.length===1)
+  subtitle.textContent=playing?data.clips[ids[pos]]:''
+  panel.classList.toggle('inUse',playing)
+  const wrap=panel.closest('[data-read-block]')
+  if(wrap)wrap.querySelectorAll('[data-play-line]').forEach(el=>el.classList.toggle('readHere',playing&&+el.dataset.playLine===pos))
+ }
+ function stop(){
+  if(!active)return
+  const s=active
+  kill();active=null;s.pos=0;s.paused=false;refresh(s)
+ }
+ function session(panel){
+  return panel._reader??={panel,ids:data.tracks[panel.dataset.track],label:panel.querySelector('[data-voice=play] span').textContent,pos:0,slow:false,loop:false,paused:false}
+ }
+ async function play(s){
+  if(active!==s)stop()
+  kill();stopSound()
+  const id=s.ids[s.pos],run=ticket
+  const valid=()=>active===s&&ticket===run&&s.panel.isConnected
+  active=s;s.paused=false;s.audio=null;s.speech=null;refresh(s)
+  const next=()=>{
+   if(!valid()||s.paused)return
+   if(!s.loop&&s.pos===s.ids.length-1){stop();return}
+   if(!s.loop)s.pos++
+   play(s)
+  }
+  const error=()=>{if(valid()){stop();soundMessage('无法播放这句。请检查离线包中的「本地题源 / 长句」目录和浏览器声音设置。')}}
+  const fallback=()=>{
+   if(!valid()||s.speech||s.paused)return
+   try{
+    let voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang))
+    if(!voices.length)return error()
+    let voice=new SpeechSynthesisUtterance(data.clips[id].replace(/_+/g,' blank '))
+    s.speech=voice;voice.voice=voices.find(v=>v.lang==='en-US')||voices[0];voice.lang='en-US'
+    voice.rate=s.slow ? .75 : 1;voice.onend=next;voice.onerror=error;speechSynthesis.speak(voice)
+   }catch{error()}
+  }
+  try{
+   const row=await chunk(Math.floor(id/40))
+   if(!valid()||s.paused)return
+   if(!row[id%40])return fallback()
+   const a=new Audio()
+   s.audio=a;a.src='data:audio/mpeg;base64,'+row[id%40]
+   a.preservesPitch=true;a.playbackRate=s.slow ? .75 : 1;a.onended=next;a.onerror=fallback
+   await a.play()
+  }catch{fallback()}
+ }
+ function control(panel,op,n){
+  let s=session(panel)
+  if(op==='stop'){stop();return}
+  if(op==='loop'){s.loop=!s.loop;refresh(s);return}
+  if(op==='speed'){
+   s.slow=!s.slow
+   if(active!==s){play(s);return}
+   if(s.speech&&!s.paused){play(s);return}
+   if(s.audio)s.audio.playbackRate=s.slow ? .75 : 1
+   refresh(s);return
+  }
+  if(op==='play'&&active===s){
+   s.paused=!s.paused
+   if(s.paused){if(s.speech)speechSynthesis.pause();else s.audio?.pause()}
+   else if(s.speech)speechSynthesis.resume()
+   else if(s.audio){const prior=s.audio;s.audio.play().catch(()=>{if(s.audio===prior&&active===s&&!s.paused)play(s)})}
+   else play(s)
+   refresh(s);return
+  }
+  if(op==='go')s.pos=n
+  else if(op==='next')s.pos=Math.min(s.pos+1,s.ids.length-1)
+  else if(op==='prev')s.pos=Math.max(0,s.pos-1)
+  play(s)
+ }
+ document.addEventListener('click',e=>{
+   const cue=e.target.closest('[data-play-line]'),btn=e.target.closest('button[data-voice]')
+   if(btn){e.stopPropagation();control(btn.closest('[data-track]'),btn.dataset.voice);return}
+   if(cue){const panel=cue.closest('[data-read-block]')?.querySelector('[data-track]');if(panel)control(panel,'go',+cue.dataset.playLine);return}
+   if(active&&e.target.closest('button'))stop()
+ },true)
+ document.addEventListener('change',e=>{
+   if(e.target.matches('[data-cue-select]'))control(e.target.closest('[data-track]'),'go',+e.target.value)
+ })
+ document.addEventListener('toggle',e=>{if(active&&e.target.tagName==='DETAILS'&&!e.target.open&&e.target.contains(active.panel))stop()},true)
+ new MutationObserver(()=>{if(active&&!active.panel.isConnected)stop()}).observe(document.querySelector('#main'),{childList:true,subtree:true})
+ window.addEventListener('pagehide',stop)
+ return {bar,marked,reading,stop}
+})()
+
 function wordPlace(w){
  if(w.id>=1300){
   let e=wl.examples[w.freq.ex[0]]
@@ -414,7 +592,7 @@ $('#main').innerHTML=`<div class="layout"><aside>
 <p class="small">先听一遍，再跟读。ˈ 表示重读，ˌ 表示次重读。点「慢速」可以放慢发音，点释义可单独翻看。</p></div>
 <div id="deck">${current().map(row).join('')}</div>
 <div class="navbtns"><button class="solid" data-test="0">英译中自测</button><button data-test="1">中译英自测</button><button id="playList">玩这一关</button><button id="prev" ${n===0?'disabled':''}>上一批</button><button id="next" ${n===total-1?'disabled':''}>${state.part?'下一组 →':'后 5 个 →'}</button></div>
-<div class="paper">${g>=130?'<div class="tag">原题用法 · '+safeWord(current()[0].word)+'</div>'+showExample(current()[0]):'<div class="tag">放进句子里</div><p class="en" lang="en" style="margin:8px 0">'+d.en+'</p><p>'+d.cn+'</p>'}
+<div class="paper">${g>=130?'<div class="tag">原题用法 · '+safeWord(current()[0].word)+'</div>'+showExample(current()[0]):'<div class="tag">放进句子里</div><p class="en" lang="en" style="margin:8px 0">'+d.en+'</p>'+narration.bar('g'+g,'朗读例句')+'<p>'+d.cn+'</p>'}
 ${g===0?'<div class="note"><b>一起记搭配</b><p>'+examples.slice(state.part*5,state.part*5+5).join('<br>')+'</p></div>':''}</div>
 <details><summary>基础薄弱时，怎样用好这 30 分钟？</summary><p>新词 10 分钟，自测 10 分钟，读例句 5 分钟，复习旧词 5 分钟。先把 5 个词读顺，再看例句，试着用手遮住中文说一遍。五个里能想起四个，就可以继续。遇到陌生长句，先找“谁、做什么、对谁”。</p><p>基础词熟悉后，可以从短文练习的第一篇开始。自编例句和短文用于练习，官方题请点资料页。</p></details>
 </section></div>`
@@ -469,9 +647,9 @@ function story(){
 let j=state.read,t=stories[j],q=t.q,a=state.results[j],done=Number.isInteger(a)
 $('#main').innerHTML=`<section class="content"><div class="tag">自编练习　·　28 篇　·　每篇 5 个词或搭配</div><div class="line"><h1>先认词，再读短文</h1><button data-tab="reading">返回长文目录</button></div>
 <select id="story" aria-label="选择短文">${options(stories.map((s,i)=>[i,pad(i+1)+'　'+s.name+(Number.isInteger(state.results[i])?'　已练':'')]),j)}</select>
-<div class="small">先顺着读一遍，找出人物、动作和时间。可以收起词义再做题。</div>
+<div class="small">点「朗读全文」跟读，也可以点英文从某一句开始。选「单句循环」反复听这一句。</div>
 <details open class="pad"><summary>本篇词汇</summary>${t.terms.map(s=>{let k=s.search(/[\u4e00-\u9fff]/);return '<p><b lang="en">'+s.slice(0,k)+'</b>　'+s.slice(k)+'</p>'}).join('')}</details>
-<div class="paper en" lang="en">${t.txt}</div><h2 lang="en">${q[0]}</h2><div class="answer">${q.slice(1,5).map((s,i)=>'<button lang="en" class="quizopt '+(done?(i===+q[5]?'good':i===a?'bad':''):'')+'" data-ans="'+i+'" '+(done?'disabled':'')+'>'+('ABCD'[i])+'. '+s+'</button>').join('')}</div>
+<div class="paper" data-read-block>${narration.bar('s'+j,'朗读全文',true)}<div class="en" lang="en">${narration.marked('s'+j)||t.txt}</div></div><h2 lang="en">${q[0]}</h2><div class="answer">${q.slice(1,5).map((s,i)=>'<button lang="en" class="quizopt '+(done?(i===+q[5]?'good':i===a?'bad':''):'')+'" data-ans="'+i+'" '+(done?'disabled':'')+'>'+('ABCD'[i])+'. '+s+'</button>').join('')}</div>
 ${done?'<div class="'+(a===+q[5]?'good':'bad')+'">'+(a===+q[5]?'答对了！':'正确选项为 '+('ABCD'[+q[5]])+'。')+' '+q[6]+'</div>':''}
 <div class="navbtns"><button id="bp" ${j?'':'disabled'}>上一篇</button>${done?'<button id="redo">重做</button>':''}<button class="solid" id="bn" ${j===27?'disabled':''}>下一篇 →</button></div></section>`
 $('#story').onchange=e=>{state.read=+e.target.value;render()}
@@ -577,7 +755,7 @@ let points=Math.max(1,3-r.miss-r.help.length)
 return `<div id="board" class="scorecard"><div class="stars" aria-label="${points} 颗星">${'★'.repeat(points)+'☆'.repeat(3-points)}</div>
 <h1>5 封信都送到了！</h1><p class="small">${r.miss||r.help.length?'需要巩固的词已收藏，下次再试试。':'全部独立配对成功。读一遍例句再继续。'}</p>
 <div class="winwords">${r.en.map(i=>'<div><span><b>'+library[i].word+'</b>'+pronunciation(library[i],true)+'</span><span>'+library[i].def+'</span></div>').join('')}</div>
-<div class="en">${g.en}</div><p>${g.cn}</p>
+<div class="en">${g.en}</div>${narration.bar('g'+Math.floor(r.n/2),'朗读例句')}<p>${g.cn}</p>
 <div class="navbtns" style="justify-content:center"><button id="replay">再玩一次</button><button data-tab="plan">本关自测</button>${r.n+1<total?'<button class="solid" data-go="'+(r.n+1)+'">下一关 →</button>':'<button class="solid" data-tab="review">打开复习本</button>'}</div></div>`
 }
 function tip(t,c=''){let el=$('#tip');el.textContent=t;el.className=c}
@@ -804,7 +982,7 @@ function confirmDo(text,action){
  box.showModal()
 }
 function doc(g,k,p){
- if(g.local)return g.part===5?'':study.material({...g,vocab:[]})
+ if(g.local)return g.part===5?'':study.material({...g,vocab:[]},+k.slice(2),p.done,p.done)
  if(g.pdf){
  const pages=g.pdf>=18?[g.pdf,g.pdf+1]:[g.pdf]
  return `<div class="rx-pdf">
@@ -813,9 +991,11 @@ function doc(g,k,p){
  <object data="output/pdf/ETS-TOEIC-LR-Sample.pdf#page=${g.pdf}&amp;toolbar=0&amp;navpanes=0&amp;view=FitH" type="application/pdf" aria-label="ETS 阅读样题"><p>请单独打开 PDF 对照答题。</p></object></div>`
  }
  if(!g.paragraphs)return ''
+ const track=k.startsWith('r')?k:!p.done?'':g.part===6?'c'+bank.close.findIndex(x=>x.paragraphs===g.paragraphs):'r'+rows.findIndex(x=>x.paragraphs===g.paragraphs)
  let content=g.paragraphs.map(s=>s.startsWith('@')?' <h3>'+esc(s.slice(1))+'</h3>':'<p>'+esc(s)+'</p>').join('')
  if(g.part===6)content=content.replace(/\[([1-4])\]/g,(_,j)=>'<b class="gap">　('+g.qs[j-1].num+')　</b>')
- return `<div class="rx-doc"><div class="tag">${esc(g.title)}</div><div lang="en" class="textBody">${content}</div>
+ if(track[0]==='r')content=narration.reading(track,g.paragraphs)
+ return `<div class="rx-doc" data-read-block><div class="tag">${esc(g.title)}</div>${narration.bar(track,g.part===6?'朗读补全短文':'朗读全文',true)}<div lang="en" class="textBody">${content}</div>
  ${g.vocab&&(k.startsWith('r')||p.done)?'<details><summary>词义提示</summary><p>'+esc(g.vocab)+'</p></details>':''}</div>`
 }
 function card(q,p){
@@ -823,6 +1003,7 @@ function card(q,p){
  return `<div class="rx-q" id="rxq${q.num}">
  <div class="line"><span class="tag">${isPdf?'原题 ':''}${q.num}${q.part===6?' · 选择填空项':''}</span>${btn('flag:'+q.num,a?'★ 已标记':'☆ 标记',a?'starred':'')}</div>
  ${!isPdf&&q.part!==6?'<h3 lang="en">'+esc(q.stem)+'</h3>':''}
+ ${p.done&&active.startsWith('bk')&&q.part!==6?narration.bar((q.part===5?'f':'q')+active.slice(2)+'_'+q.num,q.part===5?'朗读完整句':'朗读题干'):''}
  <div class="rx-choices ${isPdf?'compact':''}">
  ${[...ABC].map((l,i)=>`<button lang="en" data-opt="${q.num}-${i}" aria-pressed="${i===v}" class="${p.done?i===q.sol?'correct':i===v?'incorrect':'':i===v?'on':''}" ${p.done?'disabled':''}><b>${l}</b>${isPdf?'':esc(q.choices[i])}</button>`).join('')}</div>
  ${p.done?`<div class="${ok?'good':'bad'}"><b>${ok?'答对了 · '+ABC[q.sol]:(v===undefined?'未答':'你选了 '+ABC[v])+'　正确答案 '+ABC[q.sol]}</b><br>${q.cnTip?'<p>'+(q.part===6?'短文大意':'题干翻译')+'　'+esc(q.cnTip)+'</p>':''}${esc(q.why)}${q.is600&&q.translated?'<p>整句翻译　'+esc(q.translated)+'</p>':''}</div>`:''}
@@ -950,7 +1131,9 @@ function showExample(w,i=0){
  const go=window.readingSource?.[b-1]?`<button data-drill="source:${b}_${n}">回到原题 →</button>`:''
  return `<div class="freqContext"><div class="small">${bookName(b)}　·　Part ${part}　·　${seq}　·　${name}</div>
  ${kind==='opt'&&stem?'<p class="sub" lang="en">'+safeWord(stem)+'</p>':''}
+ ${kind==='opt'&&stem?narration.bar('t'+f.ex[i],'读题干'):''}
  <p class="en" lang="en">${highlighted}</p>
+ ${narration.bar('e'+f.ex[i],kind==='opt'?'读选项':'朗读例句')}
  <div class="freqMoves">${go}${kind==='opt'?'<span>'+(correct?'该项为原题正确答案。':'这是干扰项，请勿当成正确答案背诵。')+'</span>':''}</div></div>`
 }
 function freqSmall(w){
@@ -999,7 +1182,7 @@ function frequency(){
  scope=`<div class="line freqNav"><b>${bookName(b)} · ${first}–${g?.last||first} 题中的词</b><button data-clearwords="1">查看全部题组</button></div>`
  }
  const phrases=rankedWords.filter(w=>w.freq.kind===2).length
- $('#main').innerHTML=`<section class="freqPage"><div class="freqTop"><div><div class="tag">13 套阅读 · PART 5 / 6 / 7</div><h1>阅读词频榜</h1><p class="small">点「美音」或「慢速」听读，点「回到原题」查看上下文。</p></div>
+ $('#main').innerHTML=`<section class="freqPage"><div class="freqTop"><div><div class="tag">13 套阅读 · PART 5 / 6 / 7</div><h1>阅读词频榜</h1><p class="small">点「美音」听词，点「朗读例句」听原句。可放慢语速或单句循环。</p></div>
  <div class="freqStat"><div><b>${(rankedWords.length-phrases).toLocaleString()}</b><small>单词</small></div><div><b>${phrases.toLocaleString()}</b><small>短语与搭配</small></div><div><b>${wl.append.length.toLocaleString()}</b><small>去重新增</small></div></div></div>
  <div class="freqIntro"><details class="freqPanel"><summary>词频、音标和发音说明</summary>
  <p>美式英语宽式音标依据 CMUdict 整理，ˈ 标主重音，ˌ 标次重音。短语按常见读法标注，实际语流可能有连读和弱读。多音词标出部分常用变体。音频由本机英语语音合成，读法与音标偶有差异。所有词条支持离线播放。</p>
@@ -1094,16 +1277,19 @@ const study=(()=>{
  <p>讲解选词参考 2024 年下半年韩国 TOEIC 委员会 Part 5 的公开讲解笔记。时间戳用于查词，讲解中的例词未必出现在考题里。另有 260 个词选自阅读模拟题。实考视频只在「资料」中保留入口。</p>
  </details></section>`
  }
- function material(g){
+ function material(g,b,enable=false,full=false){
+ const track=(g.part===6&&!full?'h':'b')+b+'_'+g.first
+ const listening=enable?narration.bar(track,g.part===6?(full?'朗读补全短文':'朗读留空短文'):'朗读全文',true):''
  if(g.scans)return `<div class="rx-doc passage3 sheet600">
  <div class="line"><span class="tag">${g.first} – ${g.last} · 共 ${g.scans.length} 页</span><small>点图放大${g.scans.length>1?' · 下滑看下一页':''}</small></div>
+ ${listening}
  ${g.scans.map((pg,i)=>`<button class="fig3 original600" data-drill="zoom600:${pg}"><img width="978" height="1267" src="本地题源/新题型/page${pg}.png" alt="第 ${g.first} 至 ${g.last} 题 · 原卷第 ${pg} 页，点击放大"><span>第 ${i+1} / ${g.scans.length} 页　·　题本 p.${pg}</span></button>`).join('')}
  </div>`
 
  const text=clean(g.txt).replace(/([a-z,])\n(?=[a-z])/g,'$1 ').replace(/\((1[34]\d)\)\s*-{2,}/g,'<b class="gap">　($1)　</b>')
  let picture=g.pic?`<button class="fig3" data-drill="zoom:${g.pic}"><img alt="原书第 ${g.pic} 页，点开放大" src="本地题源/page${g.pic}.png"><span>原页 ${g.pic} · 点击放大</span></button>`:''
  return `<div class="rx-doc passage3"><div class="tag">${g.first} – ${g.last}　·　阅读材料</div>
- ${picture}${text?`<p lang="en" class="en">${text}</p>`:''}
+ ${listening}${picture}${text?`<p lang="en" class="en">${text}</p>`:''}
  ${g.vocab.length?'<details><summary>材料中的词</summary>'+words(g.vocab,30)+'</details>':''}</div>`
  }
  function jump(key,again=false,keep=false){
@@ -1123,6 +1309,7 @@ const study=(()=>{
     <div class="line"><span class="tag">第 ${q.n} 题　·　${b?'题本 p.'+q.pg:'自编例句'}</span>${B('flag',st.flags[key]?'★ 已标记':'☆ 标记',st.flags[key]?'flag3':'')}</div>
     ${q.choices?'':'<h2 class="drillStem">第 '+q.n+' 题选哪一项？</h2><p class="small">题目和选项见原页'+(g.scans.length>1?'，请下滑查看第二页':'')+'。</p>'}
     <h2 lang="en" class="drillStem" ${q.choices?'':'hidden'}>${q.stem?clean(q.stem).replace(/-{3,}/g,'______'):'Choose the best answer for ('+q.n+').'}</h2>
+    ${g.part!==6?narration.bar((g.part===5&&done?'f':'q')+b+'_'+q.n,g.part===5&&done?'朗读完整句':'朗读题干'):''}
     <div class="rx-choices ${q.choices?'':'compact'}">${(q.choices||['','','','']).map((c,i)=>`<button data-drill="pick:${i}" ${done?'disabled':''} class="${done?i===q.sol?'correct':val===i?'incorrect':'':''}" lang="en"><b>${ABC[i]}</b> ${clean(c)}</button>`).join('')}</div>
     <div aria-live="polite" id="reason3">${done?`<div class="${correct?'good':'bad'}"><b>${correct?'答对了 · '+ABC[val]:'你选了 '+ABC[val]+'　正确答案 '+ABC[q.sol]}</b>　${clean(q.choices?.[q.sol]||'')}</div>
      <div class="explain3">${q.cnTip?'<b>'+(g.part===6?'短文大意':'题干翻译')+'</b><p>'+clean(q.cnTip)+'</p>':''}<b>中文解析</b><p>${clean(q.why)}</p>${q.translated?'<b>整句翻译</b><p>'+clean(q.translated)+'</p>':''}
@@ -1135,7 +1322,7 @@ const study=(()=>{
    host.innerHTML=`<section class="rx-wrap"><div class="line"><h2>${title(b)}</h2>${B('home','返回题库')}</div>
    <div class="rx-bar line"><b>Part ${g.part} · ${label[g.part]}</b><div class="nums3">${ids.map(k=>B('open:'+k,all[k].q.n,active===k?'on':has(k)?hit(k)?'ok3':'no3':'')).join('')}</div>
    <small>${queue.length?'复练 '+(pos+1)+' / '+seq.length:progress(ids)}</small></div>
-   <div class="${g.part===5?'singleCol':g.scans?'dual withpdf':'dual'}">${g.part===5?'':material(g)}${qhtml}</div></section>`
+   <div class="${g.part===5?'singleCol':g.scans?'dual withpdf':'dual'}">${g.part===5?'':material(g,b,true,done&&ids.every(has))}${qhtml}</div></section>`
    const img=$('.fig3 img')
    if(img)img.onerror=()=>{img.parentElement.outerHTML='<div class="bad">本题图表未能加载，请核对本地题源文件夹。当前题可先跳过。</div>'}
  }
